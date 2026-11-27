@@ -1,1 +1,119 @@
-# SSOO-Practica2
+
+# SSOO - Práctica 2: MiniShell
+
+**Asignatura:** Sistemas Operativos  
+**Universidad:** Universidad Rey Juan Carlos  
+**Curso académico:** 2026-2027
+
+## 1. Descripción
+
+Implementación de una MiniShell en lenguaje C, capaz de interpretar y ejecutar comandos mediante la creación y gestión de procesos en sistemas UNIX/Linux.
+
+La práctica aborda:
+- Ejecución de comandos con argumentos.
+- Redirecciones de entrada, salida y error.
+- Tuberías entre múltiples comandos.
+- Ejecución en foreground y background.
+- Gestión de trabajos y señales.
+- Comandos internos de la MiniShell.
+
+## 2. Integrantes y reparto de tareas
+
+El trabajo se distribuye entre dos integrantes, con una responsabilidad equivalente a 5 puntos de la práctica para cada uno.
+
+### Jorge - Ejecución de comandos (5 puntos)
+
+- [ ] Ejecución de comandos con argumentos (0,5 puntos).
+- [ ] Redirecciones de entrada y salida (1 punto).
+- [ ] Tuberías entre dos comandos (1 punto).
+- [ ] Tuberías entre múltiples comandos (2,5 puntos).
+- [ ] Gestión de la redirección de errores.
+- [ ] Creación de procesos con `fork()` y ejecución con la familia `exec()`.
+- [ ] Gestión de descriptores de archivo.
+- [ ] Espera de procesos en foreground.
+
+### Alonso - Gestión de trabajos y comandos internos (5 puntos)
+
+- [ ] Comando interno `cd` (0,5 puntos).
+- [ ] Ejecución en background y comandos `jobs` y `bg` (2,5 puntos).
+- [ ] Gestión de señales SIGINT y SIGTSTP (1 punto).
+- [ ] Comando interno `exit` (0,5 puntos).
+- [ ] Comando interno `umask` (0,5 puntos).
+- [ ] Seguimiento de trabajos activos y detenidos.
+- [ ] Reanudación y actualización del estado de los trabajos.
+
+## 3. Organización de myshell.c
+
+Toda la implementación se realizará en un único archivo `myshell.c`, conforme al enunciado.
+
+Se organizará mediante funciones independientes, agrupadas por responsabilidad:
+
+### Bloque de ejecución - Jorge
+
+- [ ] Ejecución de comandos.
+- [ ] Gestión de redirecciones.
+- [ ] Creación y conexión de tuberías.
+- [ ] Creación y espera de procesos.
+
+### Bloque de gestión - Alonso
+
+- [ ] Comandos internos.
+- [ ] Gestión de trabajos.
+- [ ] Background.
+- [ ] Tratamiento de señales.
+
+### Bloque compartido
+
+- [ ] Función `main()`.
+- [ ] Lectura y análisis de líneas.
+- [ ] Coordinación entre ejecución y gestión de trabajos.
+- [ ] Tratamiento general de errores.
+
+Los nombres, parámetros y estructuras definitivos de las funciones se acordarán antes de implementarlas.
+
+## 4. Estrategia de desarrollo
+
+### Fase 1 - Preparación y diseño
+
+**Responsabilidad compartida**
+
+- [x] Preparar el repositorio.
+- [ ] Comprobar la compatibilidad del parser.
+- [ ] Estudiar `parser.h` y `test.c`.
+- [ ] Definir las funciones principales.
+- [ ] Acordar las interfaces entre los bloques.
+- [ ] Establecer los criterios básicos de pruebas.
+
+### Fase 2 - Desarrollo inicial
+
+**Jorge**
+- [ ] Ejecución de un comando.
+- [ ] Ejecución con argumentos.
+- [ ] Redirecciones de entrada, salida y error.
+- [ ] Tuberías entre dos comandos.
+- [ ] Tuberías entre múltiples comandos.
+
+**Alonso**
+- [ ] Implementación de `cd`.
+- [ ] Implementación de `exit`.
+- [ ] Implementación de `umask`.
+- [ ] Diseño de las estructuras para almacenar trabajos.
+- [ ] Preparación de la gestión de señales.
+
+### Fase 3 - Integración progresiva
+
+**Responsabilidad compartida**
+
+No se desarrollarán todas las funcionalidades de forma aislada para juntarlas únicamente al final.
+
+Se realizarán integraciones pequeñas, frecuentes y verificables:
+
+- [ ] Integrar la ejecución básica de comandos.
+- [ ] Integrar los comandos internos.
+- [ ] Integrar redirecciones y tuberías.
+- [ ] Incorporar la ejecución en background.
+- [ ] Integrar `jobs` y `bg`.
+- [ ] Integrar completamente las señales.
+- [ ] Realizar pruebas de todas las funcionalidades combinadas.
+
+Cada integración deberá compilar y superar las pruebas disponibles antes de continuar.
