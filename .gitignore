@@ -1,3 +1,4 @@
+
 # Prerequisites
 *.d
 
@@ -12,17 +13,18 @@
 *.map
 *.exp
 
-# Precompiled Headers
+# Precompiled headers
 *.gch
 *.pch
 
 # Libraries
 *.lib
 *.a
+!libparser.a
 *.la
 *.lo
 
-# Shared objects (inc. Windows DLLs)
+# Shared libraries
 *.dll
 *.so
 *.so.*
@@ -35,14 +37,17 @@
 *.i*86
 *.x86_64
 *.hex
+myshell
+test
 
 # Debug files
 *.dSYM/
 *.su
 *.idb
 *.pdb
+*.dwo
 
-# Kernel Module Compile Results
+# Kernel module compile results
 *.mod*
 *.cmd
 .tmp_versions/
@@ -51,23 +56,13 @@ Module.symvers
 Mkfile.old
 dkms.conf
 
-# debug information files
-*.dwo
-
-# Ejecutables
-myshell
-test
-*.o
-*.out
-*.exe
-
-# Archivos de macOS
+# macOS
 .DS_Store
 
-# Archivos de VS Code
+# Visual Studio Code
 .vscode/
 
-# Archivos temporales
+# Temporary files
 *.swp
 *.swo
 *~
