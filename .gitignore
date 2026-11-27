@@ -53,3 +53,21 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# Ejecutables
+myshell
+test
+*.o
+*.out
+*.exe
+
+# Archivos de macOS
+.DS_Store
+
+# Archivos de VS Code
+.vscode/
+
+# Archivos temporales
+*.swp
+*.swo
+*~
