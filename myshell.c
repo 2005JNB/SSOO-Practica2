@@ -12,7 +12,7 @@
 const char *internos[] = {"cd", "exit", "umask", "jobs", "bg"};
 
 // Comprueba si el comando que hemos pasado es interno
-int es_interno(char *nombre){
+int es_interno(const char *nombre){
     int i;
     for (i = 0; i < (int) (sizeof(internos)/sizeof(internos[0])); i++){
         if (strcmp(internos[i], nombre) == 0){
@@ -21,9 +21,27 @@ int es_interno(char *nombre){
     }
     return 0;
 }
-
+// Stub, aqui ejecutaremos el comando
 void ejecutar_interno(tline *line){
     printf("interno: %s\n", line->commands[0].argv[0]);
+}
+
+// Comprobamos que el mandato existe
+int comprobar_mandatos(tline *line){
+    int i;
+    int bandera = 1;
+    for (i = 0; i < line->ncommands; i++){
+        if (line->commands[i].filename == NULL){
+            fprintf(stderr,"%s: No se encuentra el mandato\n",line->commands[i].argv[0]);
+            bandera = 0;
+        }
+    }
+    return bandera;
+}
+
+// Stub, aqui lo ejecutaremos el comando
+void ejecutar_externo(tline *line){
+    printf("externo: %d mandatos\n", line->ncommands);
 }
 
 int main(void){
@@ -52,7 +70,9 @@ int main(void){
         } 
         // Comando externo
         else {
-            printf("Externo\n");
+            if (comprobar_mandatos(line) == 1){
+                ejecutar_externo(line);
+            }
         }
     }
     printf("\n");
