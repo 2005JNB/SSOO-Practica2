@@ -29,7 +29,7 @@ El trabajo se distribuye entre dos integrantes, con una responsabilidad equivale
   - [x] Redirección de entrada `<`: lectura, combinación con `>` y error de archivo inexistente verificadas.
 - [ ] Tuberías entre dos comandos (1 punto).
 - [ ] Tuberías entre múltiples comandos (2,5 puntos).
-- [ ] Gestión de la redirección de errores.
+- [x] Gestión de la redirección de errores (`>&`), comprobada con un comando fallido.
 - [x] Creación de procesos con `fork()` y ejecución con la familia `exec()`.
 - [ ] Gestión de descriptores de archivo.
 - [x] Espera de procesos en foreground (versión básica; pendiente de integrar señales).
@@ -91,7 +91,7 @@ Los nombres, parámetros y estructuras definitivos de las funciones se acordará
 **Jorge**
 - [x] Ejecución de un comando.
 - [x] Ejecución con argumentos.
-- [ ] Redirecciones de entrada, salida y error.
+- [x] Redirecciones de entrada, salida y error (probadas individualmente; pendientes pruebas combinadas finales).
 - [ ] Tuberías entre dos comandos.
 - [ ] Tuberías entre múltiples comandos.
 
