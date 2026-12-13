@@ -25,6 +25,8 @@ El trabajo se distribuye entre dos integrantes, con una responsabilidad equivale
 
 - [x] Ejecución de comandos con argumentos (0,5 puntos).
 - [ ] Redirecciones de entrada y salida (1 punto).
+  - [x] Redirección de salida `>`: creación y sobrescritura verificadas.
+  - [ ] Redirección de entrada `<`.
 - [ ] Tuberías entre dos comandos (1 punto).
 - [ ] Tuberías entre múltiples comandos (2,5 puntos).
 - [ ] Gestión de la redirección de errores.
