@@ -78,7 +78,7 @@ Los nombres, parámetros y estructuras definitivos de las funciones se acordará
 **Responsabilidad compartida**
 
 - [x] Preparar el repositorio.
-- [ ] Comprobar la compatibilidad del parser.
+- [x] Comprobar la compatibilidad del parser (validado en Docker Ubuntu x86-64 con `gcc -no-pie`).
 - [ ] Estudiar `parser.h` y `test.c`.
 - [ ] Definir las funciones principales.
 - [ ] Acordar las interfaces entre los bloques.
