@@ -23,14 +23,14 @@ El trabajo se distribuye entre dos integrantes, con una responsabilidad equivale
 
 ### Jorge - Ejecución de comandos (5 puntos)
 
-- [ ] Ejecución de comandos con argumentos (0,5 puntos).
+- [x] Ejecución de comandos con argumentos (0,5 puntos).
 - [ ] Redirecciones de entrada y salida (1 punto).
 - [ ] Tuberías entre dos comandos (1 punto).
 - [ ] Tuberías entre múltiples comandos (2,5 puntos).
 - [ ] Gestión de la redirección de errores.
-- [ ] Creación de procesos con `fork()` y ejecución con la familia `exec()`.
+- [x] Creación de procesos con `fork()` y ejecución con la familia `exec()`.
 - [ ] Gestión de descriptores de archivo.
-- [ ] Espera de procesos en foreground.
+- [x] Espera de procesos en foreground (versión básica; pendiente de integrar señales).
 
 ### Alonso - Gestión de trabajos y comandos internos (5 puntos)
 
@@ -87,8 +87,8 @@ Los nombres, parámetros y estructuras definitivos de las funciones se acordará
 ### Fase 2 - Desarrollo inicial
 
 **Jorge**
-- [ ] Ejecución de un comando.
-- [ ] Ejecución con argumentos.
+- [x] Ejecución de un comando.
+- [x] Ejecución con argumentos.
 - [ ] Redirecciones de entrada, salida y error.
 - [ ] Tuberías entre dos comandos.
 - [ ] Tuberías entre múltiples comandos.
