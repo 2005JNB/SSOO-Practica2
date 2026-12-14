@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <errno.h>
+#include <limits.h>
 #include "parser.h"
 #define LINE_SIZE 1024
 
@@ -21,9 +23,80 @@ int es_interno(const char *nombre){
     }
     return 0;
 }
+// Ejecutamos el mandato cd
+void mandato_cd(tline *line){
+    // Variables de la ruta de destino y variable para comprobar en que dirección estamos actualmente
+    char *ruta_destino;
+    char ruta_actual[PATH_MAX];
+
+    // Si se usa con tuberias
+    if (line->ncommands > 1){
+        fprintf(stderr,"cd: No se puede usar con tuberias\n");
+        return;
+    }
+    // Solamente se pasa cd
+    if (line->commands[0].argc == 1){
+        ruta_destino = getenv("HOME");
+        if (ruta_destino == NULL){
+            fprintf(stderr,"cd: variable HOME no definida\n");
+            return;
+        }
+    }
+    // Se pasa cd con 1 ruta
+    else if (line->commands[0].argc == 2){
+        ruta_destino = line->commands[0].argv[1];
+    }
+    // Se pasa mas de una ruta
+    else {
+            fprintf(stderr,"cd: se debe de pasar solamente una ruta\n");
+            return;
+    }
+    // Hacemos el cambio a la ruta destino
+    if (chdir(ruta_destino) != 0){
+        fprintf(stderr, "cd: %s: %s\n", ruta_destino, strerror(errno));
+        return;
+    }
+    // Comprobamos que estamos en la dirección deseada
+    if (getcwd(ruta_actual, PATH_MAX) == NULL){
+        fprintf(stderr, "cd: no se pudo obtener el directorio actual %s, el error es %s\n", ruta_destino, strerror(errno));
+        return;
+    }
+    printf("%s\n", ruta_actual);
+}
+
+// Liberamos los recursos tanto en el exit como con control D
+void liberar_recursos(void){
+    // Pendiente: liberar la lista de jobs cuando exista
+}
+
+// Gestionamos el mandato exit
+void mandato_exit(tline *line){
+    // Si se usa con tuberias
+    if (line->ncommands > 1){
+        fprintf(stderr,"exit: No se puede usar con tuberias\n");
+        return;
+    }
+    // Se pasa con algun otro argumento aparte de exit
+    else if (line->commands[0].argc > 1){
+            fprintf(stderr,"exit: no se debe de pasar ningun argumento\n");
+            return;
+    }
+    // Liberamos recursos
+    liberar_recursos();
+    // Salimos del proceso
+    exit(EXIT_SUCCESS) ;
+}
 // Stub, aqui ejecutaremos el comando
 void ejecutar_interno(tline *line){
-    printf("interno: %s\n", line->commands[0].argv[0]);
+    if (strcmp(line->commands[0].argv[0], "cd") == 0){
+        mandato_cd(line);
+    } 
+    else if (strcmp(line->commands[0].argv[0], "exit") == 0){
+        mandato_exit(line);
+    } 
+    else {
+        printf("interno: %s\n", line->commands[0].argv[0]);
+    }
 }
 
 // Comprobamos que el mandato existe
@@ -76,5 +149,6 @@ int main(void){
         }
     }
     printf("\n");
+    liberar_recursos();
     return 0;
 }
