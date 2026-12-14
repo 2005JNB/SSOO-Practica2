@@ -9,6 +9,7 @@
 #include <sys/types.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <signal.h>
 #include <errno.h>
 #include "parser.h"
 #define LINE_SIZE 1024
@@ -44,120 +45,225 @@ int comprobar_mandatos(tline *line){
     return bandera;
 }
 
-// Ejecutamos el mandato externo (VERSIÓN NO DEFINITIVA)
-void ejecutar_externo(tline *line){
+// Función común configuración de redirecciones
+void configurar_redirecciones(tline *line, int indice) {
     // Descriptor devuelto
     int descriptor;
-    // Estado de finalización del proceso hijo
+
+    // La entrada se redirige unicamente en el primer comando
+    if (indice == 0 && line->redirect_input != NULL) {
+        // Configuramos la redirección de la entrada 
+        descriptor = open(line->redirect_input, O_RDONLY);
+        // Si open falla, mostramos error
+        if (descriptor == -1) {
+            fprintf(stderr, "Error al abrir el archivo de entrada '%s': %s\n", line->redirect_input, strerror(errno));
+            _exit(EXIT_FAILURE);
+        }
+        // Redirigimos la entrada
+        if (dup2(descriptor, STDIN_FILENO) == -1) {
+            fprintf(stderr, "Error al redireccionar la entrada '%s': %s\n", line->redirect_input, strerror(errno));
+            _exit(EXIT_FAILURE);
+        }
+        // Si el descriptor devuelto es diferente del predeterminado, cerramos el descriptor
+        if (descriptor != STDIN_FILENO) {
+            // Cerramos el descriptor original
+            if (close(descriptor) == -1) {
+                fprintf(stderr, "Error al cerrar el descriptor del archivo '%s': %s\n", line->redirect_input, strerror(errno));
+                _exit(EXIT_FAILURE);
+            }        
+        }
+    }
+
+    // La salida se redirige unicamente en el último comando
+    if (indice == line->ncommands - 1 && line->redirect_output != NULL) {
+        // Abrimos o creamos el archivo donde se guardará la salida estándar
+        descriptor = open(line->redirect_output, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        // Si open falla, mostramos error
+        if (descriptor == -1) {
+            fprintf(stderr, "Error al abrir el archivo de salida '%s': %s\n", line->redirect_output, strerror(errno));
+            _exit(EXIT_FAILURE);
+        }
+        // Redirigimos stdout (descriptor 1) al archivo
+        if (dup2(descriptor, STDOUT_FILENO) == -1) {
+            fprintf(stderr, "Error al redireccionar la salida '%s': %s\n", line->redirect_output, strerror(errno));
+            _exit(EXIT_FAILURE);
+        }
+        // Si el descriptor devuelto es diferente de stdout, cerramos el descriptor adicional
+        if (descriptor != STDOUT_FILENO) {
+            // El archivo seguirá conectado a stdout
+            if (close(descriptor) == -1) {
+                fprintf(stderr, "Error al cerrar el descriptor del archivo de salida '%s': %s\n", line->redirect_output, strerror(errno));
+                _exit(EXIT_FAILURE);
+            }
+        }
+    }
+
+    // Los errores se redirigen unicamente en el último comando 
+    if (indice == line->ncommands - 1 && line->redirect_error != NULL) {
+        // Abrimos o creamos el archivo donde se guardarán los errores
+        descriptor = open(line->redirect_error, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        // Si open falla, mostramos error
+        if (descriptor == -1) {
+            fprintf(stderr, "Error al abrir el archivo de errores '%s': %s\n", line->redirect_error, strerror(errno));
+            _exit(EXIT_FAILURE);
+        }
+        // Redirigimos stderr (descriptor 2) al archivo
+        if (dup2(descriptor, STDERR_FILENO) == -1) {
+            fprintf(stderr, "Error al redireccionar la salida de errores '%s': %s\n", line->redirect_error, strerror(errno));
+            _exit(EXIT_FAILURE);
+        }
+        // Si el descriptor devuelto es diferente de stderr, cerramos el descriptor adicional
+        if (descriptor != STDERR_FILENO) {
+            // El archivo seguirá conectado a stderr
+            if (close(descriptor) == -1) {
+                fprintf(stderr, "Error al cerrar el descriptor del archivo de errores '%s': %s\n", line->redirect_error, strerror(errno));
+                _exit(EXIT_FAILURE);
+            }
+        }
+    }
+}
+
+// Ejecución de mandatos externos, tanto individuales como introducidos con pipes
+void ejecutar_externo(tline *line) {
+    // Número de comandos
+    int n = line->ncommands;
+    // Identificadores de los procesos hijo
+    pid_t pids[n];
+    // Descriptores de las tuberías (para n comandos, n-1 pipes, para 1 comando 1 aunque no lo usemos) 
+    int fd[n > 1 ? n-1 : 1][2];
+    // Estado de finalización de los procesos hijo
     int status;
-    // Identificador del proceso hijo
-    pid_t pid;    
-    // Creamos proceso hijo 
-    pid = fork();
+    // Resultado de la llamada a waitpid()
+    pid_t resultado;
+    //Varibles para bucles
+    int i;
+    int j;
 
-    // Caso 1 -> fork no ha funcionado (error)
-    if (pid == -1) {
-        // Mostramos error personalizado
-        perror("Error al crear el proceso hijo");
-        // Finalizamos proceso indicando que se ha producido un error interno irrecuperable
-        exit(EXIT_FAILURE);
-
-    // Caso 2 -> fork ha funcionado (estamos en el hijo)
-    } else if (pid == 0) {
-
-        // Si el comando tiene redirección de entrada
-        if (line->redirect_input != NULL) {
-            // Configuramos la redirección de la entrada 
-            descriptor = open(line->redirect_input, O_RDONLY);
-            // Si open falla, mostramos error
-            if (descriptor == -1) {
-                fprintf(stderr, "Error al abrir el archivo de entrada '%s': %s\n", line->redirect_input, strerror(errno));
-                _exit(EXIT_FAILURE);
-            }
-            // Redirigimos la entrada
-            if (dup2(descriptor, STDIN_FILENO) == -1) {
-                fprintf(stderr, "Error al redireccionar la entrada '%s': %s\n", line->redirect_input, strerror(errno));
-                _exit(EXIT_FAILURE);
-            }
-            // Si el descriptor devuelto es diferente del predeterminado, cerramos el descriptor
-            if (descriptor != STDIN_FILENO) {
-                // Cerramos el descriptor original
-                if (close(descriptor) == -1) {
-                    fprintf(stderr, "Error al cerrar el descriptor del archivo '%s': %s\n", line->redirect_input, strerror(errno));
-                    _exit(EXIT_FAILURE);
-                }        
-            }
-        }
-
-        // Si el comando tiene redirección de salida estándar (stdout)
-        if (line->redirect_output != NULL) {
-            // Abrimos o creamos el archivo donde se guardará la salida estándar
-            descriptor = open(line->redirect_output, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-            // Si open falla, mostramos error
-            if (descriptor == -1) {
-                fprintf(stderr, "Error al abrir el archivo de salida '%s': %s\n", line->redirect_output, strerror(errno));
-                _exit(EXIT_FAILURE);
-            }
-            // Redirigimos stdout (descriptor 1) al archivo
-            if (dup2(descriptor, STDOUT_FILENO) == -1) {
-                fprintf(stderr, "Error al redireccionar la salida '%s': %s\n", line->redirect_output, strerror(errno));
-                _exit(EXIT_FAILURE);
-            }
-            // Si el descriptor devuelto es diferente de stdout, cerramos el descriptor adicional
-            if (descriptor != STDOUT_FILENO) {
-                // El archivo seguirá conectado a stdout
-                if (close(descriptor) == -1) {
-                    fprintf(stderr, "Error al cerrar el descriptor del archivo de salida '%s': %s\n", line->redirect_output, strerror(errno));
-                    _exit(EXIT_FAILURE);
+    // Creamos las n-1 tuberias
+    for (i = 0; i < n-1; i++) {
+        // Pipe() crea directamente las 2, no hace falta indicarlas por separado
+        if (pipe(fd[i]) == -1) {
+            perror("Error al crear una tubería");
+            // Si se ha producido un error, cerramos ambos descriptores de todas las tuberías creadas hasta el momento
+            for (j = 0; j < i; j++) {
+                if (close(fd[j][0]) == -1) {
+                    perror("Error al cerrar el descriptor del extremo de lectura de la tubería");
+                }
+                if (close(fd[j][1]) == -1) {
+                    perror("Error al cerrar el descriptor del extremo de escritura de la tubería");
                 }
             }
+            exit(EXIT_FAILURE);
         }
+    }
 
-        // Si el comando tiene redirección de salida de errores (stderr)
-        if (line->redirect_error != NULL) {
-            // Abrimos o creamos el archivo donde se guardarán los errores
-            descriptor = open(line->redirect_error, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-            // Si open falla, mostramos error
-            if (descriptor == -1) {
-                fprintf(stderr, "Error al abrir el archivo de errores '%s': %s\n", line->redirect_error, strerror(errno));
-                _exit(EXIT_FAILURE);
-            }
-            // Redirigimos stderr (descriptor 2) al archivo
-            if (dup2(descriptor, STDERR_FILENO) == -1) {
-                fprintf(stderr, "Error al redireccionar la salida de errores '%s': %s\n", line->redirect_error, strerror(errno));
-                _exit(EXIT_FAILURE);
-            }
-            // Si el descriptor devuelto es diferente de stderr, cerramos el descriptor adicional
-            if (descriptor != STDERR_FILENO) {
-                // El archivo seguirá conectado a stderr
-                if (close(descriptor) == -1) {
-                    fprintf(stderr, "Error al cerrar el descriptor del archivo de errores '%s': %s\n", line->redirect_error, strerror(errno));
-                    _exit(EXIT_FAILURE);
+    // Creamos los n procesos hijos
+    for (i = 0; i < n; i++) {
+        pids[i] = fork();
+
+        // Caso 1 -> Error al crear los forks
+        if (pids[i] == -1) {
+            perror("Error al crear el proceso hijo");
+            // Cerramos ambos descriptores de todas las tuberías creadas
+            for (j = 0; j < n-1; j++) {
+                if (close(fd[j][0]) == -1) {
+                    perror("Error al cerrar el descriptor del extremo de lectura de la tubería");
+                }
+                if (close(fd[j][1]) == -1) {
+                    perror("Error al cerrar el descriptor del extremo de escritura de la tubería");
                 }
             }
+            // Matamos todos los procesos creados hasta el momento
+            for (j = 0; j < i; j++) {
+                // Matamos cada proceso hijo creado (no nos salimos sin recorrerlos todos)
+                if (kill(pids[j], SIGKILL) == -1) {
+                    perror("Error al matar el proceso hijo");
+                }
+            }
+            // Esperamos a que todos los procesos hijo terminen y recogemos sus estados
+            for (j = 0; j < i; j++) {
+                // Mientras que el motivo sea una llamada al sistema interrumpida volver a intentarlo
+                do {    
+                    resultado = waitpid(pids[j], &status, 0);
+                } while (resultado == -1 && errno == EINTR);
+                // Mostramos el error y nos salimos del proceso
+                if (resultado == -1) {
+                    perror("Error al esperar la finalización del proceso hijo");
+                }
+            }
+            exit(EXIT_FAILURE);
+
+        // Caso 2 -> Proceso hijo
+        } else if (pids[i] == 0) {
+
+            // Si no es el último hijo
+            if (i != n-1) {
+                // Redirigimos la escritura estandar al extremo de escritura de la tubería actual
+                if (dup2(fd[i][1], STDOUT_FILENO) == -1) {
+                    perror("Error al redirigir la escritura estandar a la tubería");
+                    _exit(EXIT_FAILURE);
+                }  
+            } 
+            // Si no es el primer hijo 
+            if (i != 0) {
+                // Redirigimos la lectura estandar al extremo de lectura de la tubería anterior
+                if (dup2(fd[i-1][0], STDIN_FILENO) == -1) {
+                    perror("Error al redirigir la lectura estandar a la tubería");
+                    _exit(EXIT_FAILURE); 
+                }
+            }
+            
+            // Cerramos todos los descriptores
+            for (j = 0; j < n-1; j++) {
+                if (close(fd[j][0]) == -1) {
+                    perror("Error al cerrar el descriptor del extremo de lectura de la tubería");
+                    _exit(EXIT_FAILURE);
+                } 
+                if (close(fd[j][1]) == -1) {
+                    perror("Error al cerrar el descriptor del extremo de escritura de la tubería");
+                    _exit(EXIT_FAILURE);
+                } 
+            }
+
+            //Configuramos las redirecciones necesarias (primer y último hijo)
+            configurar_redirecciones(line, i);
+
+            // Ejecutamos el comando correspondiente al hijo
+            execvp(line->commands[i].filename, line->commands[i].argv);
+            // Si execvp falla, mostramos el comando y la causa del error
+            fprintf(stderr, "Error al ejecutar el mandato '%s': %s\n", line->commands[i].argv[0], strerror(errno));
+            _exit(EXIT_FAILURE);
         }
 
-        // Reemplazamos programa del proceso actual por el programa correspondiente
-        execvp(line->commands[0].filename, line->commands[0].argv);
-        // Si execvp falla, mostramos el comando y la causa del error
-        fprintf(stderr, "Error al ejecutar el mandato '%s': %s\n", line->commands[0].argv[0], strerror(errno));
-        // Finalizamos el proceso hijo indicando error
-        _exit(EXIT_FAILURE);
+    }
 
-    //Caso 3 -> fork ha funcionado (estamos en el padre)
-    } else {
-        // Proceso padre (NO DEFINITIVO HASTA QUE SE GESTIONEN SEÑALES USANDO VARIABLE status)
-        // Esperamos a que termine el proceso hijo
-        if (waitpid(pid, &status, 0) == -1) {
-            // Mostramos el error de la espera
+    // Cerramos todos los descriptores del proceso padre
+    for (i = 0; i < n-1; i++) {
+        if (close(fd[i][0]) == -1) {
+            perror("Error al cerrar el descriptor del extremo de lectura de la tubería");
+            exit(EXIT_FAILURE);
+        }
+        if (close(fd[i][1]) == -1) {
+            perror("Error al cerrar el descriptor del extremo de escritura de la tubería");
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    // Esperamos a todos los procesos hijo
+    for (i = 0; i < n; i++) {
+        // Mientras que el motivo sea una llamada al sistema interrumpida volver a intentarlo
+        do {    
+            resultado = waitpid(pids[i], &status, 0);
+        } while (resultado == -1 && errno == EINTR);
+        // Mostramos el error y nos salimos del proceso
+        if (resultado == -1) {
             perror("Error al esperar la finalización del proceso hijo");
-            // Finalizamos el proceso por error interno irrecuperable
             exit(EXIT_FAILURE);
         }
     }
 }
 
-int main(void){
+int main(void) {
     // Buffer de la linea con los comandos que vamos a recibir
     char buffer[LINE_SIZE];
     // Puntero a tline
