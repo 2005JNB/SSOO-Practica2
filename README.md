@@ -27,12 +27,12 @@ El trabajo se distribuye entre dos integrantes, con una responsabilidad equivale
 - [x] Redirecciones de entrada y salida (1 punto).
   - [x] Redirección de salida `>`: creación y sobrescritura verificadas.
   - [x] Redirección de entrada `<`: lectura, combinación con `>` y error de archivo inexistente verificadas.
-- [ ] Tuberías entre dos comandos (1 punto).
-- [ ] Tuberías entre múltiples comandos (2,5 puntos).
-- [x] Gestión de la redirección de errores (`>&`), comprobada con un comando fallido.
+- [x] Tuberías entre dos comandos (1 punto).
+- [x] Tuberías entre múltiples comandos (2,5 puntos).
+- [x] Gestión de la redirección de errores (`>&`), comprobada también en el último mandato de una tubería.
 - [x] Creación de procesos con `fork()` y ejecución con la familia `exec()`.
-- [ ] Gestión de descriptores de archivo.
-- [x] Espera de procesos en foreground (versión básica; pendiente de integrar señales).
+- [x] Gestión de descriptores de archivo en ejecución normal (sin bloqueos en las pruebas).
+- [x] Espera de todos los procesos en foreground (incluido el último hijo; pendiente de integrar señales).
 
 ### Alonso - Gestión de trabajos y comandos internos (5 puntos)
 
@@ -52,10 +52,10 @@ Se organizará mediante funciones independientes, agrupadas por responsabilidad:
 
 ### Bloque de ejecución - Jorge
 
-- [ ] Ejecución de comandos.
-- [ ] Gestión de redirecciones.
-- [ ] Creación y conexión de tuberías.
-- [ ] Creación y espera de procesos.
+- [x] Ejecución de comandos mediante `ejecutar_externo()` (función unificada).
+- [x] Gestión de redirecciones mediante `configurar_redirecciones()`.
+- [x] Creación y conexión de tuberías.
+- [x] Creación y espera de procesos.
 
 ### Bloque de gestión - Alonso
 
@@ -91,9 +91,18 @@ Los nombres, parámetros y estructuras definitivos de las funciones se acordará
 **Jorge**
 - [x] Ejecución de un comando.
 - [x] Ejecución con argumentos.
-- [x] Redirecciones de entrada, salida y error (probadas individualmente; pendientes pruebas combinadas finales).
-- [ ] Tuberías entre dos comandos.
-- [ ] Tuberías entre múltiples comandos.
+- [x] Redirecciones de entrada, salida y error (pruebas individuales y combinadas superadas).
+- [x] Tuberías entre dos comandos.
+- [x] Tuberías entre múltiples comandos.
+- [x] Refactorización y eliminación de funciones duplicadas.
+- [x] Limpieza ante fallos parciales de `pipe()` y `fork()` implementada y revisada.
+- [x] Reintento de `waitpid()` ante `EINTR` implementado y revisado.
+- [x] Pruebas de regresión en Docker Ubuntu x86-64, compilación con `-Wall -Wextra -no-pie` sin advertencias observadas.
+- [x] Prueba de fallo de `pipe()` con `ulimit -n 8`: mensaje de error y finalización de la minishell.
+- [ ] Validación experimental de fallos de `fork()` e interrupciones `EINTR`.
+- [ ] Subir la versión local de `myshell.c` y preparar el PR.
+
+Pruebas superadas el 14/12/2026: ejecución individual y con argumentos, tuberías de dos a cuatro comandos, transmisión de un millón de líneas, `yes | head -n 5 | wc -l` sin bloqueo, espera del último hijo durante tres segundos, redirecciones combinadas, mandato inexistente y errores de apertura de archivos. Pendiente de integración con el bloque de Alonso.
 
 **Alonso**
 - [ ] Implementación de `cd`.
