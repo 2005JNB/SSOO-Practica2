@@ -66,8 +66,8 @@ Se organizará mediante funciones independientes, agrupadas por responsabilidad:
 
 ### Bloque compartido
 
-- [ ] Función `main()`.
-- [ ] Lectura y análisis de líneas.
+- [x] Función `main()` (estructura básica y ejecución externa; pendiente de integración completa).
+- [x] Lectura y análisis de líneas mediante `fgets()` y `tokenize()`.
 - [ ] Coordinación entre ejecución y gestión de trabajos.
 - [ ] Tratamiento general de errores.
 
@@ -81,10 +81,10 @@ Los nombres, parámetros y estructuras definitivos de las funciones se acordará
 
 - [x] Preparar el repositorio.
 - [x] Comprobar la compatibilidad del parser (validado en Docker Ubuntu x86-64 con `gcc -no-pie`).
-- [ ] Estudiar `parser.h` y `test.c`.
-- [ ] Definir las funciones principales.
+- [x] Estudiar `parser.h` y `test.c`.
+- [x] Definir las funciones principales del bloque de ejecución; pendiente de cerrar las del bloque de gestión.
 - [ ] Acordar las interfaces entre los bloques.
-- [ ] Establecer los criterios básicos de pruebas.
+- [x] Establecer los criterios básicos de pruebas (ejecución, redirecciones, tuberías y errores).
 
 ### Fase 2 - Desarrollo inicial
 
@@ -100,7 +100,9 @@ Los nombres, parámetros y estructuras definitivos de las funciones se acordará
 - [x] Pruebas de regresión en Docker Ubuntu x86-64, compilación con `-Wall -Wextra -no-pie` sin advertencias observadas.
 - [x] Prueba de fallo de `pipe()` con `ulimit -n 8`: mensaje de error y finalización de la minishell.
 - [ ] Validación experimental de fallos de `fork()` e interrupciones `EINTR`.
-- [ ] Subir la versión local de `myshell.c` y preparar el PR.
+- [x] Subir la versión local de `myshell.c` (commit `9703356`) y abrir el [PR #2](https://github.com/2005JNB/SSOO-Practica2/pull/2).
+- [x] Solicitar revisión del PR a Alonso (`alonsoo-cmd`).
+- [ ] Obtener la aprobación de Alonso e integrar el PR en `main`.
 
 Pruebas superadas el 14/12/2026: ejecución individual y con argumentos, tuberías de dos a cuatro comandos, transmisión de un millón de líneas, `yes | head -n 5 | wc -l` sin bloqueo, espera del último hijo durante tres segundos, redirecciones combinadas, mandato inexistente y errores de apertura de archivos. Pendiente de integración con el bloque de Alonso.
 
