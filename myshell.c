@@ -506,6 +506,8 @@ int main(void) {
     char buffer[LINE_SIZE];
     // Puntero a tline
     tline *line;
+    // Copia de la línea para la lista de jobs
+    char linea[LINE_SIZE];
 
     if(signal(SIGINT, manejador_senales) == SIG_ERR){
         perror("Error al instalar el manejador de SIGINT");
@@ -525,6 +527,11 @@ int main(void) {
         if (fgets(buffer, LINE_SIZE, stdin) == NULL){
             break;
         } 
+        // Copia de lo que tenemos en el buffer al array linea
+        strcpy(linea, buffer);
+        // Quitamos el salto de linea
+        linea[strcspn(linea, "\n")] = '\0';
+        // Tokenizamos lo que tiene el buffer
         line = tokenize(buffer);
         // En caso de que la linea no tenga nada o no tenga comandos volvemos al principio del bucle
         if(line == NULL || line->ncommands == 0){
