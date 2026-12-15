@@ -14,15 +14,98 @@
 #include <limits.h>
 #include "parser.h"
 #define LINE_SIZE 1024
+// Los dos estados en los que puede estar un job
+#define EN_EJECUCION 0
+#define PARADO 1
+
+// Estructura de un job
+typedef struct { 
+    int id_job;
+    pid_t *pid_procesos;
+    int num_pids;
+    int pids_vivos;
+    int estado;
+    char *texto_linea;
+} tjob;
+
+tjob *jobs = NULL;
+int num_jobs = 0;
 
 // Comandos internos disponibles 
 const char *internos[] = {"cd", "exit", "umask", "jobs", "bg"};
 volatile sig_atomic_t mandato_foreground = 0;
 
+// Añadimos un job, devuelve el numero de job o -1 si hay error
+int anadir_job(pid_t *pids, int num_pids, int estado, const char *texto_linea){
+    // Numero de job nuevo
+    int numero_nuevo = 1;
+    // Para for
+    int i;
+    // tjob temporal
+    tjob *temporal;
+    // Asignamos el nuevo id al nuevo job
+    for (i = 0; i < num_jobs; i++){
+        if (jobs[i].id_job >= numero_nuevo){
+            numero_nuevo = jobs[i].id_job + 1;
+        }
+    }
+    // Reservamos un array temporal para el nuevo job
+    temporal = realloc(jobs, (num_jobs + 1) * sizeof(tjob));
+    if (temporal == NULL){
+        fprintf(stderr, "Error a la hora de asignar los jobs\n");
+        return -1;
+    } 
+    else {
+        jobs = temporal;
+    }
+    // Reservamos espacio para los pids
+    jobs[num_jobs].pid_procesos = malloc(num_pids * sizeof(pid_t));
+    if (jobs[num_jobs].pid_procesos == NULL){
+        fprintf(stderr, "Error a la hora de asignar los pids a los procesos del job\n");
+        return -1;
+    }
+    // Asignamos los pids
+    for (i = 0; i < num_pids; i++){
+         jobs[num_jobs].pid_procesos[i] = pids[i];
+    }
+    // Asignamos el texto de la linea
+    jobs[num_jobs].texto_linea = strdup(texto_linea);
+    if (jobs[num_jobs].texto_linea == NULL){
+        free(jobs[num_jobs].pid_procesos); 
+        fprintf(stderr, "Error a la hora de asignar el texto de la linea\n");
+        return -1;
+    }
+    // Asignamos el id del job
+    jobs[num_jobs].id_job = numero_nuevo;
+    // Asignamos el numero de pids
+    jobs[num_jobs].num_pids = num_pids;
+    // Numero de pids vivos del job
+    jobs[num_jobs].pids_vivos = num_pids;
+    // Asignamos el estado
+    jobs[num_jobs].estado = estado;
+
+    // Pasamos al siguiente job
+    num_jobs = num_jobs + 1;
+    return numero_nuevo;
+}
+
+// Eliminar un job
+void eliminar_job(int posicion){
+    int i;
+    // Liberamos el espacio de los pids
+    free(jobs[posicion].pid_procesos);
+    // Liberamos el espacio del texto de linea
+    free(jobs[posicion].texto_linea);
+    for (i = posicion; i < num_jobs - 1; i++){
+        jobs[i] = jobs[i + 1];
+    }
+    num_jobs = num_jobs - 1;
+}
+
 // Manejamos las señaes que nos llegan
 void manejador_senales(int senal){
     (void) senal;
-    // Hay un sleep(100) ejecutandose que va a morir(si hay algun mandato en foreground), y el propio bucle main va a imprimir el msh
+    // Si hay algun mandato en foreground muere, y el propio bucle main va a imprimir el msh
     if (mandato_foreground == 1){
         write(STDOUT_FILENO, "\n", sizeof("\n") - 1);
     }
@@ -85,7 +168,14 @@ void mandato_cd(tline *line){
 
 // Liberamos los recursos tanto en el exit como con control D
 void liberar_recursos(void){
-    // Pendiente: liberar la lista de jobs cuando exista
+    int i;
+    for (i = 0; i < num_jobs; i++){
+        free(jobs[i].pid_procesos);
+        free(jobs[i].texto_linea);
+    }
+    free(jobs);
+    jobs = NULL;
+    num_jobs = 0;
 }
 
 // Gestionamos el mandato exit
@@ -145,6 +235,7 @@ void mandato_umask(tline *line){
         return;
     }
 }
+
 // Stub, aqui ejecutaremos el comando
 void ejecutar_interno(tline *line){
     if (strcmp(line->commands[0].argv[0], "cd") == 0){
@@ -254,15 +345,17 @@ void configurar_redirecciones(tline *line, int indice) {
 
 // Configurar señales
 void configurar_senales_hijo(int background){
+    // Si estan en background
     if (background == 1){
         if ((signal(SIGINT, SIG_IGN) == SIG_ERR) || (signal(SIGTSTP, SIG_IGN) == SIG_ERR)){
-            perror("…");
+            perror("Error al configurar las señales del hijo");
             _exit(EXIT_FAILURE);
         }
     }
+    // Si estan en primer plano
     else {
         if ((signal(SIGINT, SIG_DFL) == SIG_ERR) || (signal(SIGTSTP, SIG_DFL) == SIG_ERR)){
-            perror("…");
+            perror("Error al configurar las señales del hijo");
             _exit(EXIT_FAILURE);
         }
     }
@@ -444,10 +537,13 @@ int main(void) {
         // Comando externo
         else {
             if (comprobar_mandatos(line) == 1){
+                // Si el mandato esta en background
                 if (line->background != 1){
                     mandato_foreground = 1;
                 }
+                // Ejecutamos el comando
                 ejecutar_externo(line);
+                // Volvemos a poner el comando en el primer plano
                 mandato_foreground = 0;
             }
         }
