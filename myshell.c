@@ -362,7 +362,7 @@ void configurar_senales_hijo(int background){
 }
 
 // Ejecución de mandatos externos, tanto individuales como introducidos con pipes
-void ejecutar_externo(tline *line) {
+void ejecutar_externo(tline *line, const char *linea) {
     // Número de comandos
     int n = line->ncommands;
     // Identificadores de los procesos hijo
@@ -486,7 +486,12 @@ void ejecutar_externo(tline *line) {
             exit(EXIT_FAILURE);
         }
     }
-
+    // Si es background guardamos el job y no esperamos
+    if(line->background == 1){
+        anadir_job(pids, n, EN_EJECUCION, linea);
+        printf("[%d]\n", (int) pids[n - 1]);
+        return;
+    }
     // Esperamos a todos los procesos hijo
     for (i = 0; i < n; i++) {
         // Mientras que el motivo sea una llamada al sistema interrumpida volver a intentarlo
@@ -549,7 +554,7 @@ int main(void) {
                     mandato_foreground = 1;
                 }
                 // Ejecutamos el comando
-                ejecutar_externo(line);
+                ejecutar_externo(line, linea);
                 // Volvemos a poner el comando en el primer plano
                 mandato_foreground = 0;
             }
