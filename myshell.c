@@ -91,6 +91,37 @@ void mandato_exit(tline *line){
     // Salimos del proceso
     exit(EXIT_SUCCESS) ;
 }
+
+// Mandato sobre umask
+void mandato_umask(tline *line){
+    mode_t mascara;
+    long valor;
+    char *fin_puntero;
+
+    if (line->ncommands > 1){
+        fprintf(stderr, "umask: No se puede usar con tuberias\n");
+        return;
+    }
+    else if (line->commands[0].argc == 1){
+        mascara = umask(0);
+        umask(mascara);
+        printf("%04o\n", mascara);
+    }
+    else if (line->commands[0].argc == 2){
+        valor = strtol(line->commands[0].argv[1], &fin_puntero, 8);
+        if (fin_puntero == line->commands[0].argv[1] || *fin_puntero != '\0' || valor < 0 || valor > 0777){
+            fprintf(stderr, "umask: máscara no válida\n");
+            return;
+        } 
+        else {
+            umask((mode_t) valor);
+        }
+    }
+    else {
+        fprintf(stderr, "umask: demasiados argumentos\n");
+        return;
+    }
+}
 // Stub, aqui ejecutaremos el comando
 void ejecutar_interno(tline *line){
     if (strcmp(line->commands[0].argv[0], "cd") == 0){
@@ -98,6 +129,9 @@ void ejecutar_interno(tline *line){
     } 
     else if (strcmp(line->commands[0].argv[0], "exit") == 0){
         mandato_exit(line);
+    } 
+    else if (strcmp(line->commands[0].argv[0], "umask") == 0){
+        mandato_umask(line);
     } 
     else {
         printf("interno: %s\n", line->commands[0].argv[0]);
