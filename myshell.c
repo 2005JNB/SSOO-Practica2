@@ -252,6 +252,22 @@ void configurar_redirecciones(tline *line, int indice) {
     }
 }
 
+// Configurar señales
+void configurar_senales_hijo(int background){
+    if (background == 1){
+        if ((signal(SIGINT, SIG_IGN) == SIG_ERR) || (signal(SIGTSTP, SIG_IGN) == SIG_ERR)){
+            perror("…");
+            _exit(EXIT_FAILURE);
+        }
+    }
+    else {
+        if ((signal(SIGINT, SIG_DFL) == SIG_ERR) || (signal(SIGTSTP, SIG_DFL) == SIG_ERR)){
+            perror("…");
+            _exit(EXIT_FAILURE);
+        }
+    }
+}
+
 // Ejecución de mandatos externos, tanto individuales como introducidos con pipes
 void ejecutar_externo(tline *line) {
     // Número de comandos
@@ -324,7 +340,7 @@ void ejecutar_externo(tline *line) {
 
         // Caso 2 -> Proceso hijo
         } else if (pids[i] == 0) {
-
+            configurar_senales_hijo(line->background);
             // Si no es el último hijo
             if (i != n-1) {
                 // Redirigimos la escritura estandar al extremo de escritura de la tubería actual
@@ -428,7 +444,11 @@ int main(void) {
         // Comando externo
         else {
             if (comprobar_mandatos(line) == 1){
+                if (line->background != 1){
+                    mandato_foreground = 1;
+                }
                 ejecutar_externo(line);
+                mandato_foreground = 0;
             }
         }
     }
