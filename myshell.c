@@ -17,6 +17,20 @@
 
 // Comandos internos disponibles 
 const char *internos[] = {"cd", "exit", "umask", "jobs", "bg"};
+volatile sig_atomic_t mandato_foreground = 0;
+
+// Manejamos las señaes que nos llegan
+void manejador_senales(int senal){
+    (void) senal;
+    // Hay un sleep(100) ejecutandose que va a morir(si hay algun mandato en foreground), y el propio bucle main va a imprimir el msh
+    if (mandato_foreground == 1){
+        write(STDOUT_FILENO, "\n", sizeof("\n") - 1);
+    }
+    // La shell esta esperando un prompt
+    else {
+        write(STDOUT_FILENO, "\nmsh> ", sizeof("\nmsh> ") - 1);
+    }
+}
 
 // Comprueba si el comando que hemos pasado es interno
 int es_interno(const char *nombre){
@@ -94,29 +108,38 @@ void mandato_exit(tline *line){
 
 // Mandato sobre umask
 void mandato_umask(tline *line){
+    // Mascara que vamos a tener
     mode_t mascara;
+    // valor que vamos a usar en la mascara
     long valor;
+    // Valor de fin del puntero para saber donde acaba la mascara
     char *fin_puntero;
 
+    // Si se usa con tuberias
     if (line->ncommands > 1){
         fprintf(stderr, "umask: No se puede usar con tuberias\n");
         return;
     }
+    // Si tiene no tiene argumentos
     else if (line->commands[0].argc == 1){
         mascara = umask(0);
         umask(mascara);
         printf("%04o\n", mascara);
     }
+    // Si tiene un argumento
     else if (line->commands[0].argc == 2){
         valor = strtol(line->commands[0].argv[1], &fin_puntero, 8);
+        // Comprobamos si la mascara es valida
         if (fin_puntero == line->commands[0].argv[1] || *fin_puntero != '\0' || valor < 0 || valor > 0777){
             fprintf(stderr, "umask: máscara no válida\n");
             return;
         } 
+        // En caso de que sea valida ejecutamos el umask
         else {
             umask((mode_t) valor);
         }
     }
+    // Mas de un argumento
     else {
         fprintf(stderr, "umask: demasiados argumentos\n");
         return;
@@ -374,6 +397,15 @@ int main(void) {
     char buffer[LINE_SIZE];
     // Puntero a tline
     tline *line;
+
+    if(signal(SIGINT, manejador_senales) == SIG_ERR){
+        perror("Error al instalar el manejador de SIGINT");
+        return 1;
+    }
+    if(signal(SIGTSTP, manejador_senales) == SIG_ERR){
+        perror("Error al instalar el manejador de SIGTSTP");
+        return 1;
+    }
     // Bucle infinito que va a recibir los comandos
     while (1) {
         // Print con el inicio de la línea
