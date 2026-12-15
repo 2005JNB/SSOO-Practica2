@@ -102,6 +102,31 @@ void eliminar_job(int posicion){
     num_jobs = num_jobs - 1;
 }
 
+// Comprobamos el estado de los jobs para recoger los que estan en segundo plano
+void comprobar_jobs(void){
+    int i;
+    int k;
+    int status;
+    pid_t resultado;
+    for (i = num_jobs - 1; i >= 0; i--){
+        for (k = 0; k < jobs[i].num_pids; k++){
+            // Caso de que no se ha recogido todavia
+            if (jobs[i].pid_procesos[k] != 0){
+                // Resultado del esperar al pid
+                resultado = waitpid(jobs[i].pid_procesos[k], &status, WNOHANG);
+                if (resultado == jobs[i].pid_procesos[k] || resultado == -1){
+                    jobs[i].pid_procesos[k] = 0; // Recogemos el pid
+                    jobs[i].pids_vivos = jobs[i].pids_vivos - 1;
+                }
+            }
+        }
+        if (jobs[i].pids_vivos == 0){
+            printf("[%d]+ Done\t%s\n", jobs[i].id_job, jobs[i].texto_linea);
+            eliminar_job(i);
+        }
+    }
+
+}
 // Manejamos las señaes que nos llegan
 void manejador_senales(int senal){
     (void) senal;
@@ -524,6 +549,8 @@ int main(void) {
     }
     // Bucle infinito que va a recibir los comandos
     while (1) {
+        // Comprobamos los jobs
+        comprobar_jobs();
         // Print con el inicio de la línea
         printf("msh> ");
         // Vaciamos el buffer
