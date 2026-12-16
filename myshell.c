@@ -1,6 +1,4 @@
-// Vamos a hacer una minishell que reciba algunos comandos
-// y los ejecute a la vez separados por tuberias, redirecciones
-// y ejecucion background, asi como mandatos internos
+/* Interprete de mandatos que lee de la entrada estándar con tuberias, redirecciones, background y mandatos internos*/
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,19 +18,20 @@
 
 // Estructura de un job
 typedef struct {
-    int id_job;
-    pid_t *pid_procesos;
-    int num_pids;
-    int pids_vivos;
-    int estado;
-    char *texto_linea;
+    int id_job; // Id del job
+    pid_t *pid_procesos; // puntero de pids de los procesos
+    int num_pids; // numero de pids totales
+    int pids_vivos; // pids vivos ahora mismo
+    int estado; // estado de el job
+    char *texto_linea; // texto que va a tener
 } tjob;
 
-tjob *jobs = NULL;
-int num_jobs = 0;
+tjob *jobs = NULL; // puntero a jobs
+int num_jobs = 0; // numero de jobs
 
 // Comandos internos disponibles
 const char *internos[] = {"cd", "exit", "umask", "jobs", "bg"};
+// Indica si hay algun mandato en primer plano
 volatile sig_atomic_t mandato_foreground = 0;
 
 // Añadimos un job, devuelve el numero de job o -1 si hay error
@@ -116,7 +115,9 @@ void eliminar_job(int posicion){
 void comprobar_jobs(void){
     int i;
     int k;
+    // Estatus del job
     int status;
+    // resultado del pid
     pid_t resultado;
     for (i = num_jobs - 1; i >= 0; i--){
         for (k = 0; k < jobs[i].num_pids; k++){
@@ -290,12 +291,14 @@ void mandato_umask(tline *line){
 // Mandato de jobs
 void mandato_jobs(tline *line){
     int i;
+    // Simbolo que va a tener cada job
     char simbolo;
+    // Comprobamos que no se usa con tuberias ni argumentos
     if(line->commands[0].argc > 1 || line->ncommands > 1){
         fprintf(stderr, "jobs: no admite argumentos ni tuberías\n");
         return;
     }
-
+    // Comprobamos que jobs tenemos
     comprobar_jobs();
 
     for (i = 0; i < num_jobs; i++){
@@ -315,58 +318,71 @@ void mandato_jobs(tline *line){
     }
 }
 
-// Mandato de bg
+// Mandato de bg, reanuda un trabajo que estaba en segundo plano
 void mandato_bg(tline *line){
+    // Posición del array de jobs del trabajo a reanudar
     int posicion = -1;
     int i;
     int k;
+    // Numero de trabajo que escribe el usuario
     long numero;
+    // Donde dejo de leer strtol
     char *fin;
+    // Como bandera, se pone a 1 si hay algun error
     int error = 0;
 
     // Actualizamos los trabajos antes de buscar el que queremos reanudar
     comprobar_jobs();
-
+    // Si se pasa un parametro o se usan tuberías
     if (line->ncommands > 1 || line->commands[0].argc > 2){
         fprintf(stderr, "bg: solo se puede pasar un parametro\n");
         return;
     }
-
+    // Si se ha pasado sin ningun numero, reanudamos el ultimo parado
     if (line->commands[0].argc == 1){
+        // Recorremos del final al principio, y el primero que encontremos parado lo asignamos a posición
         for (i = num_jobs - 1; i >= 0; i--){
             if (jobs[i].estado == PARADO){
                 posicion = i;
                 break;
             }
         }
+        // Si no se ha encontrado ninguno parado hacemos return sin hacer nada
         if (posicion == -1){
             return;
         }
     }
+    // Si si que se ha pasado algun número
     else if (line->commands[0].argc == 2){
+        // Asignamos a numero el numero que ha introducido el usuario
         numero = strtol(line->commands[0].argv[1], &fin, 10);
+        // Si el número no es valido por que no se ha leido ninguna cifra o sobran caracteres
         if (fin == line->commands[0].argv[1] || *fin != '\0'){
             fprintf(stderr, "bg: número de trabajo no válido\n");
             return;
         }
+        // Buscamos la posición del numero, si la encontramos salimos del bucle
         for (i = 0; i < num_jobs; i++){
             if (jobs[i].id_job == numero){
                 posicion = i;
                 break;
             }
         }
+        // Si no se ha encontrado la posición lanzamos un error
         if (posicion == -1){
             fprintf(stderr, "bg: no existe el trabajo %ld\n", numero);
             return;
         }
+        // Si el trabajo ya estaba en ejecución también lanzamos un error
         if (jobs[posicion].estado != PARADO){
             fprintf(stderr, "bg: el trabajo %ld ya está en ejecución\n", numero);
             return;
         }
     }
-
+    // Recorremos el array de pids para encontrar alguno que se adistinto de 0
     for (k = 0; k < jobs[posicion].num_pids; k++){
         if (jobs[posicion].pid_procesos[k] != 0){
+            // Enviamos una señal para que se reanude
             if (kill(jobs[posicion].pid_procesos[k], SIGCONT) == -1){
                 perror("bg: error al reanudar el proceso");
                 error = 1;
@@ -375,24 +391,30 @@ void mandato_bg(tline *line){
     }
     // Actualizamos el estado si todos los procesos se han podido reanudar
     if (error == 0) {
+        // job en ejecución
         jobs[posicion].estado = EN_EJECUCION;
         printf("[%d]+ %s\n", jobs[posicion].id_job, jobs[posicion].texto_linea);
     }
 }
 
 void ejecutar_interno(tline *line){
+    // Caso de que es cd
     if (strcmp(line->commands[0].argv[0], "cd") == 0){
         mandato_cd(line);
     }
+    // Caso de que es exit
     else if (strcmp(line->commands[0].argv[0], "exit") == 0){
         mandato_exit(line);
     }
+    // Caso de que es umask
     else if (strcmp(line->commands[0].argv[0], "umask") == 0){
         mandato_umask(line);
     }
+    // Caso de que es jobs
     else if (strcmp(line->commands[0].argv[0], "jobs") == 0){
         mandato_jobs(line);
     }
+    // Caso de que es bg
     else if (strcmp(line->commands[0].argv[0], "bg") == 0){
         mandato_bg(line);
     }
@@ -402,7 +424,9 @@ void ejecutar_interno(tline *line){
 int comprobar_mandatos(tline *line){
     int i;
     int bandera = 1;
+    // Bucle que recorre todos los mandatos de una linea
     for (i = 0; i < line->ncommands; i++){
+        // Si un mandato no se pone un filename se lanza un error
         if (line->commands[i].filename == NULL){
             fprintf(stderr,"%s: No se encuentra el mandato\n",line->commands[i].argv[0]);
             bandera = 0;
@@ -816,7 +840,7 @@ void ejecutar_externo(tline *line, const char *linea) {
     free(pids);
 }
 
-//
+// Bucle principal del programa que va a controlar las señales que llegar y va a tener el bucle infinito de la terminal
 int main(void) {
     // Buffer de la linea con los comandos que vamos a recibir
     char buffer[LINE_SIZE];
