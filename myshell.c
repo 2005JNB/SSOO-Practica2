@@ -288,6 +288,63 @@ void mandato_jobs(tline *line){
     }
 }
 
+// Mandato de bg
+void mandato_bg(tline *line){
+    int posicion = -1;
+    int i;
+    int k;
+    long numero;
+    char *fin;
+
+    if (line->ncommands > 1 || line->commands[0].argc > 2){
+        fprintf(stderr, "bg: solo se puede pasar un parametro\n");
+        return;
+    }
+
+    if (line->commands[0].argc == 1){
+        for (i = num_jobs - 1; i >= 0; i--){
+            if (jobs[i].estado == PARADO){
+                posicion = i;
+                break;
+            }
+        }
+        if (posicion == -1){
+            return;
+        }
+    }
+    else if (line->commands[0].argc == 2){
+        numero = strtol(line->commands[0].argv[1], &fin, 10);
+        if (fin == line->commands[0].argv[1] || *fin != '\0'){
+            fprintf(stderr, "bg: número de trabajo no válido\n");
+            return;
+        }
+        for (i = 0; i < num_jobs; i++){
+            if (jobs[i].id_job == numero){
+                posicion = i;
+                break;
+            }
+        }
+        if (posicion == -1){
+            fprintf(stderr, "bg: no existe el trabajo %ld\n", numero);
+            return;
+        }
+        if (jobs[posicion].estado != PARADO){
+            fprintf(stderr, "bg: el trabajo %ld ya está en ejecución\n", numero);
+            return;
+        }
+    }
+
+    for (k = 0; k < jobs[posicion].num_pids; k++){
+        if (jobs[posicion].pid_procesos[k] != 0){
+            if (kill(jobs[posicion].pid_procesos[k], SIGCONT) == -1){
+                perror("bg: error al reanudar el proceso");
+            }
+        }
+    }
+    jobs[posicion].estado = EN_EJECUCION;
+    printf("[%d]+ %s &\n", jobs[posicion].id_job, jobs[posicion].texto_linea);
+}
+
 // Stub, aqui ejecutaremos el comando
 void ejecutar_interno(tline *line){
     if (strcmp(line->commands[0].argv[0], "cd") == 0){
@@ -302,9 +359,9 @@ void ejecutar_interno(tline *line){
     else if (strcmp(line->commands[0].argv[0], "jobs") == 0){
         mandato_jobs(line);
     } 
-    else {
-        printf("interno: %s\n", line->commands[0].argv[0]);
-    }
+    else if (strcmp(line->commands[0].argv[0], "bg") == 0){
+        mandato_bg(line);
+    } 
 }
 
 // Comprobamos que el mandato existe
