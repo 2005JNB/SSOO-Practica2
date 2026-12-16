@@ -531,7 +531,6 @@ void configurar_senales_hijo(int background){
     }
 }
 
-// Ejecución de mandatos externos, tanto individuales como introducidos con pipes
 void ejecutar_externo(tline *line, const char *linea) {
     // Número de comandos
     int n = line->ncommands;
@@ -568,7 +567,8 @@ void ejecutar_externo(tline *line, const char *linea) {
     // Comprobamos que se ha reservado correctamente la memoria
     if (pids == NULL) {
         perror("Error al reservar memoria para los pids");
-        exit(EXIT_FAILURE);
+        // Volvemos al bucle principal de la MiniShell
+        return;
     }
 
     // Reservamos memoria para los descriptores de las tuberías (1 espacio si solo 1 mandato o n-1 si hay más de 1 mandato)
@@ -577,7 +577,8 @@ void ejecutar_externo(tline *line, const char *linea) {
     if (fd == NULL) {
         perror("Error al reservar memoria para las tuberías");
         free(pids);
-        exit(EXIT_FAILURE);
+        // Volvemos al bucle principal de la MiniShell
+        return;
     }
 
     // Creamos las n-1 tuberias
@@ -596,7 +597,7 @@ void ejecutar_externo(tline *line, const char *linea) {
             }
             free(pids);
             free(fd);
-            exit(EXIT_FAILURE);
+            return;
         }
     }
 
@@ -609,7 +610,7 @@ void ejecutar_externo(tline *line, const char *linea) {
         }
         free(pids);
         free(fd);
-        exit(EXIT_FAILURE);
+        return;
     }
 
 
@@ -620,9 +621,6 @@ void ejecutar_externo(tline *line, const char *linea) {
         // Caso 1 -> Error al crear los forks
         if (pids[i] == -1) {
             perror("Error al crear el proceso hijo");
-            // Cerramos los descriptores de la tubería de sincronizacion
-            close(sincronizacion[0]);
-            close(sincronizacion[1]);
             // Cerramos ambos descriptores de todas las tuberías creadas
             for (j = 0; j < n-1; j++) {
                 if (close(fd[j][0]) == -1) {
@@ -639,6 +637,10 @@ void ejecutar_externo(tline *line, const char *linea) {
                     perror("Error al matar el proceso hijo");
                 }
             }
+            // Cerramos los descriptores de la tubería de sincronización
+            // Una vez enviada la señal SIGKILL a todos los procesos creados
+            close(sincronizacion[0]);
+            close(sincronizacion[1]);
             // Esperamos a que todos los procesos hijo terminen y recogemos sus estados
             for (j = 0; j < i; j++) {
                 // Mientras que el motivo sea una llamada al sistema interrumpida volver a intentarlo
@@ -652,7 +654,7 @@ void ejecutar_externo(tline *line, const char *linea) {
             }
             free(pids);
             free(fd);
-            exit(EXIT_FAILURE);
+            return;
 
         // Caso 2 -> Proceso hijo
         } else if (pids[i] == 0) {
@@ -752,15 +754,9 @@ void ejecutar_externo(tline *line, const char *linea) {
     for (i = 0; i < n-1; i++) {
         if (close(fd[i][0]) == -1) {
             perror("Error al cerrar el descriptor del extremo de lectura de la tubería");
-            free(pids);
-            free(fd);
-            exit(EXIT_FAILURE);
         }
         if (close(fd[i][1]) == -1) {
             perror("Error al cerrar el descriptor del extremo de escritura de la tubería");
-            free(pids);
-            free(fd);
-            exit(EXIT_FAILURE);
         }
     }
 
@@ -771,7 +767,30 @@ void ejecutar_externo(tline *line, const char *linea) {
 
     // Si es background guardamos el job y no esperamos
     if(line->background == 1){
-        anadir_job(pids, n, EN_EJECUCION, linea);
+        num_job = anadir_job(pids, n, EN_EJECUCION, linea);
+        if (num_job == -1) {
+            fprintf(stderr, "Error al añadir el trabajo en background\n");
+            // Terminamos los procesos hijo antes de cerrar la tubería de sincronización
+            for (j = 0; j < n; j++) {
+                if (kill(pids[j], SIGKILL) == -1) {
+                    perror("Error al matar el proceso hijo");
+                }
+            }
+            if (close(sincronizacion[1]) == -1) {
+                perror("Error al cerrar la tubería de sincronización");
+            }
+            // Recogemos todos los procesos hijo
+            for (j = 0; j < n; j++) {
+                do {
+                    resultado = waitpid(pids[j], &status, 0);
+                } while (resultado == -1 && errno == EINTR);
+                if (resultado == -1 && errno != ECHILD) {
+                    perror("Error al recoger el proceso hijo");
+                }
+            }
+            free(pids);
+            return;
+        }
         printf("[%d]\n", (int) pids[n - 1]);
         // Permitimos que los procesos en backgrpund comiencen a ejecutarse
         close(sincronizacion[1]);
@@ -797,13 +816,45 @@ void ejecutar_externo(tline *line, const char *linea) {
             resultado = waitpid(pids[i], &status, WUNTRACED);
         } while (resultado == -1 && errno == EINTR);
         if (resultado == -1) {
-            perror("Error al esperar al proceso hijo");
-            // Recuperamos el control de la terminal antes de salir
-            if (isatty(STDIN_FILENO)) {
-                tcsetpgrp(STDIN_FILENO, pgid_shell);
+            // Si el proceso ya no es hijo de la MiniShell
+            if (errno == ECHILD) {
+                pids[i] = 0;
+                continue;
             }
+
+            perror("Error al esperar al proceso hijo");
+
+            // Terminamos los procesos hijo pendientes
+            for (j = 0; j < n; j++) {
+                if (pids[j] != 0) {
+                    if (kill(pids[j], SIGKILL) == -1) {
+                        perror("Error al matar el proceso hijo");
+                    }
+                }
+            }
+
+            // Recogemos los procesos hijo pendientes
+            for (j = 0; j < n; j++) {
+                if (pids[j] != 0) {
+                    do {
+                        resultado = waitpid(pids[j], &status, 0);
+                    } while (resultado == -1 && errno == EINTR);
+
+                    if (resultado == -1 && errno != ECHILD) {
+                        perror("Error al recoger el proceso hijo");
+                    }
+                }
+            }
+
+            // Recuperamos el control de la terminal
+            if (isatty(STDIN_FILENO)) {
+                if (tcsetpgrp(STDIN_FILENO, pgid_shell) == -1) {
+                    perror("Error al recuperar el control de la terminal");
+                }
+            }
+
             free(pids);
-            exit(EXIT_FAILURE);
+            return;
         }
         // Si el proceso se ha detenido conservamos su PID
         if (WIFSTOPPED(status)) {
@@ -834,11 +885,35 @@ void ejecutar_externo(tline *line, const char *linea) {
 
     if (parado == 1){
         num_job = anadir_job(pids, n, PARADO, linea);
-        printf("[%d]+ Stopped\t%s\n", num_job, linea);
+        if (num_job == -1) {
+            fprintf(stderr, "Error al añadir el trabajo detenido\n");
+            // Terminamos los procesos hijo pendientes
+            for (j = 0; j < n; j++) {
+                if (pids[j] != 0) {
+                    if (kill(pids[j], SIGKILL) == -1) {
+                        perror("Error al matar el proceso hijo");
+                    }
+                }
+            }
+            // Recogemos los procesos hijo pendientes
+            for (j = 0; j < n; j++) {
+                if (pids[j] != 0) {
+                    do {
+                        resultado = waitpid(pids[j], &status, 0);
+                    } while (resultado == -1 && errno == EINTR);
+                    if (resultado == -1 && errno != ECHILD) {
+                        perror("Error al recoger el proceso hijo");
+                    }
+                }
+            }
+        } else {
+            printf("[%d]+ Stopped\t%s\n", num_job, linea);
+        }
     }
 
     free(pids);
 }
+
 
 // Bucle principal del programa que va a controlar las señales que llegar y va a tener el bucle infinito de la terminal
 int main(void) {
