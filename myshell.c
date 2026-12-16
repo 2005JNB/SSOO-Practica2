@@ -318,7 +318,7 @@ void mandato_jobs(tline *line){
     }
 }
 
-// Mandato de bg, reanuda un trabajo que estaba en segundo plano
+// Mandato de bg, reanuda un trabajo que estaba parado
 void mandato_bg(tline *line){
     // Posición del array de jobs del trabajo a reanudar
     int posicion = -1;
@@ -333,7 +333,7 @@ void mandato_bg(tline *line){
 
     // Actualizamos los trabajos antes de buscar el que queremos reanudar
     comprobar_jobs();
-    // Si se pasa un parametro o se usan tuberías
+    // Si se pasa mas de un parametro o se usan tuberías
     if (line->ncommands > 1 || line->commands[0].argc > 2){
         fprintf(stderr, "bg: solo se puede pasar un parametro\n");
         return;
@@ -600,7 +600,7 @@ void ejecutar_externo(tline *line, const char *linea) {
         }
     }
 
-    // Creamos una tuberñia para evitar que los hijos comiencen antes de que el padre termine de configurar el grupo
+    // Creamos una tuberia para evitar que los hijos comiencen antes de que el padre termine de configurar el grupo
     if (pipe(sincronizacion) == -1) {
         perror("Error al crear la tubería de sincronización");
         for (j = 0; j < n-1; j++) {
@@ -674,7 +674,7 @@ void ejecutar_externo(tline *line, const char *linea) {
 
             // Restablecemos el comportamiento de las señales relacionadas con el acceso a la terminal en los procesos hijos
             if (signal(SIGTTOU, SIG_DFL) == SIG_ERR) {
-                perror("Error al configurar SIGYTTOU en el hijo");
+                perror("Error al configurar SIGTTOU en el hijo");
                 _exit(EXIT_FAILURE);
             }
             if (signal(SIGTTIN, SIG_DFL) == SIG_ERR) {
@@ -682,7 +682,7 @@ void ejecutar_externo(tline *line, const char *linea) {
                 _exit(EXIT_FAILURE);
             }
 
-            // Cerramos el eextremo de escritura de la tubería de sincronización
+            // Cerramos el extremo de escritura de la tubería de sincronización
             close(sincronizacion[1]);
             // Esperamos hasta que el padre cierre su extremo de escritura
             do {
@@ -849,12 +849,12 @@ int main(void) {
     // Copia de la línea para la lista de jobs
     char linea[LINE_SIZE];
 
-    //
+    // Instalamos el manejador de SIGINT
     if(signal(SIGINT, manejador_senales) == SIG_ERR){
         perror("Error al instalar el manejador de SIGINT");
         return 1;
     }
-    //
+    // Instalamos el manejador de SIGTSTP
     if(signal(SIGTSTP, manejador_senales) == SIG_ERR){
         perror("Error al instalar el manejador de SIGTSTP");
         return 1;
@@ -894,13 +894,13 @@ int main(void) {
         // Comando externo
         else {
             if (comprobar_mandatos(line) == 1){
-                // Si el mandato esta en background
+                // Si el mandato esta en foreground(primer plano)
                 if (line->background != 1){
                     mandato_foreground = 1;
                 }
                 // Ejecutamos el comando
                 ejecutar_externo(line, linea);
-                // Volvemos a poner el comando en el primer plano
+                // Volvemos a poner el comando en el segundo plano
                 mandato_foreground = 0;
             }
         }
