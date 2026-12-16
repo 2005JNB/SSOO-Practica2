@@ -260,6 +260,33 @@ void mandato_umask(tline *line){
         return;
     }
 }
+// Mandato de jobs
+void mandato_jobs(tline *line){
+    int i;
+    char simbolo;
+    if(line->commands[0].argc > 1 || line->ncommands > 1){
+        fprintf(stderr, "jobs: no admite argumentos ni tuberías\n");
+        return;
+    }
+
+    comprobar_jobs();
+
+    for (i = 0; i < num_jobs; i++){
+        simbolo = ' ';
+        if(i == num_jobs - 1){
+            simbolo = '+';
+        }
+        else if(i == num_jobs - 2){
+            simbolo = '-';
+        }
+        if(jobs[i].estado == PARADO){
+             printf("[%d]%c Stopped\t%s\n", jobs[i].id_job, simbolo, jobs[i].texto_linea);
+        }
+        else{
+             printf("[%d]%c Running\t%s\n", jobs[i].id_job, simbolo, jobs[i].texto_linea);
+        }
+    }
+}
 
 // Stub, aqui ejecutaremos el comando
 void ejecutar_interno(tline *line){
@@ -271,6 +298,9 @@ void ejecutar_interno(tline *line){
     } 
     else if (strcmp(line->commands[0].argv[0], "umask") == 0){
         mandato_umask(line);
+    } 
+    else if (strcmp(line->commands[0].argv[0], "jobs") == 0){
+        mandato_jobs(line);
     } 
     else {
         printf("interno: %s\n", line->commands[0].argv[0]);
@@ -401,6 +431,10 @@ void ejecutar_externo(tline *line, const char *linea) {
     //Varibles para bucles
     int i;
     int j;
+    // Bandera para saber si un mandato es parado
+    int parado = 0;
+    // Numero del job
+    int num_job;
 
     // Creamos las n-1 tuberias
     for (i = 0; i < n-1; i++) {
@@ -521,13 +555,21 @@ void ejecutar_externo(tline *line, const char *linea) {
     for (i = 0; i < n; i++) {
         // Mientras que el motivo sea una llamada al sistema interrumpida volver a intentarlo
         do {    
-            resultado = waitpid(pids[i], &status, 0);
+            resultado = waitpid(pids[i], &status, WUNTRACED);
         } while (resultado == -1 && errno == EINTR);
         // Mostramos el error y nos salimos del proceso
         if (resultado == -1) {
             perror("Error al esperar la finalización del proceso hijo");
             exit(EXIT_FAILURE);
         }
+        else if (WIFSTOPPED(status)){
+            parado = 1;
+            break;
+        }
+    }
+    if (parado == 1){
+        num_job = anadir_job(pids, n, PARADO, linea);
+        printf("[%d]+ Stopped\t%s\n", num_job, linea);
     }
 }
 
